@@ -71,14 +71,31 @@ test('refuses files larger than the editor limit instead of opening a truncated 
   expect(readFileSync(file, 'utf-8')).toBe(original)
 })
 
-test('opens a CRLF file exactly at the editor limit', async () => {
-  const original = 'xxxxxx\r\n'.repeat((1024 * 1024) / 8)
-  const dir = fixture({ 'a.txt': original, 'b.txt': 'other file\n' })
+// 131070 CRLF lines plus 2 LF lines: exactly 1 MiB, CRLF by majority.
+const CRLF_MAJORITY_AT_LIMIT =
+  'xxxxxx\r\n'.repeat(131_070) + 'xxxxxxx\n'.repeat(2)
+// 131070 LF lines plus 2 CRLF lines: one byte over 1 MiB, LF by majority.
+const LF_MAJORITY_OVER_LIMIT = `${'xxxxxxx\n'.repeat(131_070)}${'xxxxxx\r\n'.repeat(2)}x`
+
+test('opens a mixed-ending file exactly at the editor limit', async () => {
+  expect(Buffer.byteLength(CRLF_MAJORITY_AT_LIMIT)).toBe(1024 * 1024)
+  const dir = fixture({ 'a.txt': CRLF_MAJORITY_AT_LIMIT, 'b.txt': 'other\n' })
   const t = await launch(dir, { autoSaveOnBlur: true })
   await openNext(t)
 
   expect(t.captureCharFrame()).not.toContain('1 MiB editor limit')
   expect(t.captureCharFrame()).toContain('xxxxxx')
+})
+
+test('refuses a mixed-ending file just over the editor limit', async () => {
+  expect(Buffer.byteLength(LF_MAJORITY_OVER_LIMIT)).toBe(1024 * 1024 + 1)
+  const dir = fixture({ 'a.txt': LF_MAJORITY_OVER_LIMIT, 'b.txt': 'other\n' })
+  const file = join(dir, 'a.txt')
+  const t = await launch(dir, { autoSaveOnBlur: true })
+  await openNext(t)
+
+  expect(t.captureCharFrame()).toContain('1 MiB editor limit')
+  expect(readFileSync(file, 'utf-8')).toBe(LF_MAJORITY_OVER_LIMIT)
 })
 
 test('off: switching tabs leaves the buffer dirty', async () => {

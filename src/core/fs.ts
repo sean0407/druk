@@ -301,6 +301,8 @@ const NUL_DENSITY = 0.01
 export function readTextFile(path: string): {
   text: string
   encoding: TextEncoding
+  /** Size on disk of the bytes this read decoded. */
+  bytes: number
 } {
   const fd = fs.openSync(path, 'r')
   try {
@@ -322,7 +324,8 @@ export function readTextFile(path: string): {
   } finally {
     fs.closeSync(fd)
   }
-  return decodeText(fs.readFileSync(path, 'utf-8'))
+  const raw = fs.readFileSync(path)
+  return { ...decodeText(raw.toString('utf-8')), bytes: raw.length }
 }
 
 export function readFile(path: string): string {

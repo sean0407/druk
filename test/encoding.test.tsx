@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { decodeText, encodeText } from '../src/core/fs'
+import { decodeText, encodeText, readTextFile } from '../src/core/fs'
 import { fixture, launch, openFile, press } from './helpers'
 import type { Harness } from './helpers'
 
@@ -31,6 +31,17 @@ describe('decoding a file into a buffer', () => {
     expect(text).toBe('a\nb\n')
     expect(encoding).toEqual({ bom: false, eol: '\n' })
     expect(encodeText(text, encoding)).toBe('a\nb\n')
+  })
+
+  test('the read reports the bytes on disk, whatever the line endings', () => {
+    const raw = '\uFEFFa\r\nb\r\nc\n'
+    const dir = fixture({ 'mixed.txt': raw })
+    const { text, encoding, bytes } = readTextFile(join(dir, 'mixed.txt'))
+    expect(text).toBe('a\nb\nc\n')
+    expect(encoding.eol).toBe('\r\n')
+    expect(bytes).toBe(Buffer.byteLength(raw))
+    // Re-encoding with the majority ending would count one byte too many.
+    expect(Buffer.byteLength(encodeText(text, encoding))).toBe(bytes + 1)
   })
 
   test('a mixed file takes the majority ending', () => {

@@ -10,7 +10,6 @@ import { formatterFor, runFormatter } from '../core/format'
 import {
   BinaryFileError,
   DEFAULT_ENCODING,
-  encodeText,
   exists,
   mtimeOf,
   readTextFile,
@@ -80,9 +79,9 @@ const loadBuffer = (path: string): FileBuffer => {
   if (statSync(path).size > MAX_EDITABLE_TEXT_BYTES) {
     throw tooLarge()
   }
-  const { text, encoding } = readTextFile(path)
+  const { text, encoding, bytes } = readTextFile(path)
   // The file can grow between the stat and the read; check what was actually read.
-  if (Buffer.byteLength(encodeText(text, encoding)) > MAX_EDITABLE_TEXT_BYTES) {
+  if (bytes > MAX_EDITABLE_TEXT_BYTES) {
     throw tooLarge()
   }
   return {
