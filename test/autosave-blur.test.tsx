@@ -71,6 +71,16 @@ test('refuses files larger than the editor limit instead of opening a truncated 
   expect(readFileSync(file, 'utf-8')).toBe(original)
 })
 
+test('opens a CRLF file exactly at the editor limit', async () => {
+  const original = 'xxxxxx\r\n'.repeat((1024 * 1024) / 8)
+  const dir = fixture({ 'a.txt': original, 'b.txt': 'other file\n' })
+  const t = await launch(dir, { autoSaveOnBlur: true })
+  await openNext(t)
+
+  expect(t.captureCharFrame()).not.toContain('1 MiB editor limit')
+  expect(t.captureCharFrame()).toContain('xxxxxx')
+})
+
 test('off: switching tabs leaves the buffer dirty', async () => {
   const { dir } = await switched(false)
 

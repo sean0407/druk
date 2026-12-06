@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { basename } from 'node:path'
 
 import { createEffect, createMemo, createSignal, on } from 'solid-js'
@@ -9,10 +10,10 @@ import { formatterFor, runFormatter } from '../core/format'
 import {
   BinaryFileError,
   DEFAULT_ENCODING,
+  encodeText,
   exists,
   mtimeOf,
   readTextFile,
-  sizeOf,
   writeFile,
 } from '../core/fs'
 import type { TextEncoding, TreeNode } from '../core/fs'
@@ -69,13 +70,21 @@ const unreadableReason = (e: unknown) =>
 
 const MAX_EDITABLE_TEXT_BYTES = 1024 * 1024
 
+const tooLarge = () =>
+  new Error(
+    'File exceeds the 1 MiB editor limit; opening refused to protect the original.'
+  )
+
 const loadBuffer = (path: string): FileBuffer => {
-  if (sizeOf(path) > MAX_EDITABLE_TEXT_BYTES) {
-    throw new Error(
-      'File exceeds the 1 MiB editor limit; opening refused to protect the original.'
-    )
+  // statSync throws rather than reporting 0, so a failed size lookup refuses the file.
+  if (statSync(path).size > MAX_EDITABLE_TEXT_BYTES) {
+    throw tooLarge()
   }
   const { text, encoding } = readTextFile(path)
+  // The file can grow between the stat and the read; check what was actually read.
+  if (Buffer.byteLength(encodeText(text, encoding)) > MAX_EDITABLE_TEXT_BYTES) {
+    throw tooLarge()
+  }
   return {
     content: text,
     dirty: false,
